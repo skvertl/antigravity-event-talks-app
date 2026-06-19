@@ -352,6 +352,19 @@ body {
     border: 1px solid var(--border-color);
 }
 
+.stats-actions-container {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.btn-sm {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    border-radius: 6px;
+}
+
+
 /* App Main States */
 .loading-state, .error-state, .empty-state {
     display: flex;
@@ -507,7 +520,7 @@ body {
     gap: 0.75rem;
 }
 
-.btn-card-tweet {
+.btn-card-action {
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid var(--border-color);
     color: #94a3b8;
@@ -521,10 +534,16 @@ body {
     transition: var(--transition-fast);
 }
 
-.btn-card-tweet:hover {
+.btn-card-action:hover {
     background: #000000;
     color: #ffffff;
     border-color: rgba(255, 255, 255, 0.2);
+}
+
+.btn-card-action.copied {
+    color: var(--color-feature);
+    border-color: var(--color-feature);
+    background: rgba(16, 185, 129, 0.05);
 }
 
 /* Release Card Body / Content Parser */

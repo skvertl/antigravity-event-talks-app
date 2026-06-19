@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const clearSearchBtn = document.getElementById('clear-search');
     const statsCounter = document.getElementById('stats-counter');
     const tabBtns = document.querySelectorAll('.tab-btn');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
     
     // Tweet Drawer Elements
     const tweetDrawer = document.getElementById('tweet-drawer');
@@ -41,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchReleaseNotes();
 
     // Event Listeners
+    exportCsvBtn.addEventListener('click', exportToCSV);
     refreshBtn.addEventListener('click', () => {
         if (!refreshBtn.classList.contains('spinning')) {
             fetchReleaseNotes();
@@ -158,7 +160,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span class="feed-badge">BigQuery</span>
                     </div>
                     <div class="card-actions">
-                        <button class="btn-card-tweet" data-date="${formattedDate}" data-link="${entry.link}">
+                        <button class="btn-card-action btn-card-copy" data-date="${formattedDate}" data-idx="${entryIdx}">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            <span>Copy Text</span>
+                        </button>
+                        <button class="btn-card-action btn-card-tweet" data-date="${formattedDate}" data-link="${entry.link}">
                             <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
                                 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
                             </svg>
@@ -189,6 +198,57 @@ document.addEventListener('DOMContentLoaded', () => {
             card.innerHTML = headerHTML;
             card.appendChild(bodyHTML);
             feedContainer.appendChild(card);
+
+            // Set up full release copy button listener
+            card.querySelector('.btn-card-copy').addEventListener('click', (e) => {
+                const button = e.currentTarget;
+                const cardIdx = button.dataset.idx;
+                const entryData = releaseEntries[cardIdx];
+                
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = entryData.content;
+                
+                let textContent = `BigQuery Release Notes (${entryData.title})\n`;
+                textContent += `Link: ${entryData.link}\n`;
+                textContent += `========================================\n\n`;
+                
+                Array.from(tempDiv.childNodes).forEach(node => {
+                    if (node.nodeType === Node.ELEMENT_NODE) {
+                        const tag = node.tagName.toUpperCase();
+                        if (tag === 'H3' || tag === 'H2' || tag === 'H4') {
+                            textContent += `[${node.textContent.trim().toUpperCase()}]\n`;
+                        } else if (tag === 'P') {
+                            textContent += `${node.textContent.trim()}\n\n`;
+                        } else if (tag === 'UL' || tag === 'OL') {
+                            Array.from(node.querySelectorAll('li')).forEach(li => {
+                                textContent += `• ${li.textContent.trim()}\n`;
+                            });
+                            textContent += `\n`;
+                        }
+                    }
+                });
+
+                navigator.clipboard.writeText(textContent.trim())
+                    .then(() => {
+                        button.classList.add('copied');
+                        const originalHTML = button.innerHTML;
+                        button.innerHTML = `
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                            <span>Copied!</span>
+                        `;
+                        showToast('Release notes copied to clipboard!');
+                        
+                        setTimeout(() => {
+                            button.classList.remove('copied');
+                            button.innerHTML = originalHTML;
+                        }, 2000);
+                    })
+                    .catch(err => {
+                        showToast('Failed to copy text: ' + err);
+                    });
+            });
 
             // Set up full release share button listener
             card.querySelector('.btn-card-tweet').addEventListener('click', (e) => {
@@ -655,5 +715,85 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }, 300);
         }, 3000);
+    }
+
+    // Export to CSV helper
+    function exportToCSV() {
+        if (releaseEntries.length === 0) {
+            showToast('No data to export.');
+            return;
+        }
+
+        const csvRows = [];
+        // Header
+        csvRows.push(['Date', 'Category', 'Update Description', 'Link'].map(h => `"${h}"`).join(','));
+
+        // Traverse visible items
+        let exportCount = 0;
+        releaseEntries.forEach(entry => {
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = entry.content;
+            
+            let currentCategory = 'other';
+            
+            Array.from(tempDiv.childNodes).forEach(node => {
+                if (node.nodeType === Node.ELEMENT_NODE) {
+                    const tag = node.tagName.toUpperCase();
+                    if (tag === 'H3' || tag === 'H2' || tag === 'H4') {
+                        const hText = node.textContent.trim().toLowerCase();
+                        if (hText.includes('feature')) currentCategory = 'feature';
+                        else if (hText.includes('deprecated') || hText.includes('deprecation')) currentCategory = 'deprecated';
+                        else if (hText.includes('change') || hText.includes('update') || hText.includes('support')) currentCategory = 'changed';
+                        else currentCategory = 'other';
+                    } else if (tag === 'P') {
+                        const plainText = node.textContent.trim();
+                        if (plainText) {
+                            const matchesFilter = (currentFilter === 'all' || currentCategory === currentFilter);
+                            const matchesSearch = (searchQuery === '' || plainText.toLowerCase().includes(searchQuery));
+                            if (matchesFilter && matchesSearch) {
+                                const escapedText = plainText.replace(/"/g, '""');
+                                csvRows.push(`"${entry.title}","${currentCategory.toUpperCase()}","${escapedText}","${entry.link}"`);
+                                exportCount++;
+                            }
+                        }
+                    } else if (tag === 'UL' || tag === 'OL') {
+                        Array.from(node.querySelectorAll('li')).forEach(li => {
+                            const plainText = li.textContent.trim();
+                            if (plainText) {
+                                const matchesFilter = (currentFilter === 'all' || currentCategory === currentFilter);
+                                const matchesSearch = (searchQuery === '' || plainText.toLowerCase().includes(searchQuery));
+                                if (matchesFilter && matchesSearch) {
+                                    const escapedText = plainText.replace(/"/g, '""');
+                                    csvRows.push(`"${entry.title}","${currentCategory.toUpperCase()}","${escapedText}","${entry.link}"`);
+                                    exportCount++;
+                                }
+                            }
+                        });
+                    }
+                }
+            });
+        });
+
+        if (exportCount === 0) {
+            showToast('No filtered updates match the export criteria.');
+            return;
+        }
+
+        const csvContent = "\uFEFF" + csvRows.join('\n'); // Add BOM for Excel support
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        
+        const filterStr = currentFilter !== 'all' ? `-${currentFilter}` : '';
+        const searchStr = searchQuery ? `-search-${searchQuery.substring(0, 10).replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+        
+        link.setAttribute("href", url);
+        link.setAttribute("download", `bigquery-releases${filterStr}${searchStr}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        showToast(`Exported ${exportCount} updates to CSV successfully`);
     }
 });
