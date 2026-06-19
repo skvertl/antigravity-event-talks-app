@@ -12,6 +12,8 @@ A premium, interactive web application built with **Python Flask** and a **Vanil
 - **🐦 Multi-Select Tweet Composer**: Click checkboxes next to individual bullet points to automatically compile a single, unified tweet draft in the slide-up drawer.
 - **✨ Live X/Twitter Preview Mockup**: A pixel-perfect preview of how the tweet will render on X, converting hashtags, handles, and URLs in real-time alongside a Google Cloud BigQuery card template.
 - **🖱️ Text Highlight Sharing**: Select any custom text string within a release note card to trigger a floating **"Tweet Selection"** popover.
+- **📋 Copy to Clipboard**: A quick action button on each card header to copy the full release in clear plain-text bullet formats.
+- **📄 Export to CSV**: Instantly downloads a formatted CSV file containing the currently visible filtered and searched updates.
 
 ---
 
